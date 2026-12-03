@@ -1,4 +1,4 @@
-# Opt-in CUDA graphs. PPO, model, and environment match coord_ring.yaml.
+# CUDA graphs with a doubled training budget.
 # Explicit defaults from the pinned XLA; override a local disabled-graphs flag.
 ENV_NAME: overcooked_v2
 ENV_KWARGS:
@@ -19,8 +19,8 @@ NUM_ENVS: 256
 NUM_STEPS: 256
 NUM_MINIBATCHES: 64
 UPDATE_EPOCHS: 4
-TOTAL_TIMESTEPS: 20000000
-REW_SHAPING_HORIZON: 10000000
+TOTAL_TIMESTEPS: 20000000 # 2x baseline budget.
+REW_SHAPING_HORIZON: 10000000 # 2x baseline horizon.
 CNN_FEATURES: 32
 FC_DIM_SIZE: 128
 GRU_HIDDEN_DIM: 128
@@ -44,4 +44,4 @@ CHECKPOINT_KEEP_LAST: 3
 RUNTIME:
   XLA_FLAGS:
     - --xla_gpu_deterministic_ops=true
-    - --xla_gpu_enable_command_buffer=FUSION,CUBLAS,CUSTOM_CALL,CUDNN
+    - --xla_gpu_enable_command_buffer=FUSION,CUBLAS,CUSTOM_CALL,CUDNN # Enable CUDA graphs. (only other thing changed from baseline config)

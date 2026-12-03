@@ -58,8 +58,13 @@ def main():
                       '--eval-seed','9000','--only-final'],program='evaluate_saved.py')
         return
     if args.stage=='fusion':
+        from omegaconf import OmegaConf
+        config=OmegaConf.load(ROOT/'configs/coord_ring.yaml')
+        config.RUNTIME.XLA_FLAGS.append('--xla_gpu_enable_command_buffer=FUSION')
+        fusion_config=args.output/'fusion-config.yaml'
+        OmegaConf.save(config,fusion_config)
         run_case(args.output,'production_fusion',
-                 ['--config',str(ROOT/'configs/coord_ring_fusion.yaml'),'--max-seconds','1800',
+                 ['--config',str(fusion_config.resolve()),'--max-seconds','1800',
                   '--reference-policies',str((args.output/'production_baseline/policies.json').resolve())],
                  timeout=1860,program='production_run.py')
         result=json.loads((args.output/'production_fusion/result.json').read_text())

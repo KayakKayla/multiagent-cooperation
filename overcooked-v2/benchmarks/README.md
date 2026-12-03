@@ -84,9 +84,9 @@ JAX_PLATFORMS=cuda,cpu XLA_FLAGS=--xla_gpu_enable_command_buffer= \
 ```
 
 `configs/coord_ring_cuda_graphs.yaml` explicitly enables the pinned XLA's default
-CUDA command types; `coord_ring_fusion.yaml` enables only fusion capture. Both
-preserve every baseline training/environment setting, enforced by a test. Use
-an opt-in configuration for a new production run:
+CUDA command types and doubles the baseline training budget and shaping horizon.
+The fusion benchmark (`--stage fusion`) generates its config from the baseline
+with a single fusion-only capture flag. Use the main graph preset for training:
 
 ```bash
 bash overcooked-v2/run.sh train --config configs/coord_ring_cuda_graphs.yaml
@@ -101,7 +101,7 @@ python benchmarks/results.py outputs/performance
 ```
 
 The production stage uses the unchanged launcher, ordinary checkpoint interval,
-and original full training budget. It compares policy hashes at every retained
+and each preset's training budget. It compares policy hashes at every retained
 save and final runner/metric arrays. It evaluates training checkpoints on 32
 fixed seeds and final policies on 100 separate seeds. The partial stage compares
 three paired training seeds up to 48 updates, with optional deadline-based

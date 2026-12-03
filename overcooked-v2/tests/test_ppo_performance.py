@@ -17,16 +17,16 @@ from train import load_config,load_algorithm
 
 
 class PerformanceCorrectnessTests(unittest.TestCase):
-    def test_cuda_config_preserves_training_and_environment(self):
+    def test_cuda_config_changes_only_runtime_and_training_budget(self):
         baseline=load_config(ROOT/'configs/coord_ring.yaml',42)
         base_runtime=baseline.pop('RUNTIME')
-        for filename,commands in [('coord_ring_fusion.yaml','FUSION'),
-                                  ('coord_ring_cuda_graphs.yaml','FUSION,CUBLAS,CUSTOM_CALL,CUDNN')]:
-            candidate=load_config(ROOT/'configs'/filename,42)
-            candidate_runtime=candidate.pop('RUNTIME')
-            self.assertEqual(baseline,candidate)
-            self.assertEqual(candidate_runtime['XLA_FLAGS'],base_runtime['XLA_FLAGS']+
-                             ['--xla_gpu_enable_command_buffer='+commands])
+        candidate=load_config(ROOT/'configs/coord_ring_cuda_graphs.yaml',42)
+        candidate_runtime=candidate.pop('RUNTIME')
+        for name in ('TOTAL_TIMESTEPS','REW_SHAPING_HORIZON'):
+            self.assertEqual(candidate.pop(name),2*baseline.pop(name))
+        self.assertEqual(baseline,candidate)
+        self.assertEqual(candidate_runtime['XLA_FLAGS'],base_runtime['XLA_FLAGS']+
+                         ['--xla_gpu_enable_command_buffer=FUSION,CUBLAS,CUSTOM_CALL,CUDNN'])
 
     def assert_tree_equal(self, a, b):
         left,right=jax.tree.leaves(jax.device_get(a)),jax.tree.leaves(jax.device_get(b))
