@@ -1,25 +1,27 @@
-import functools
-
 import jax
 from jax import numpy as jnp
 from flax import linen as nn
 
 class ScannedRNN(nn.Module):
     metal_compat: bool = False # for experimental metal compatibility for mac
+    unroll: int = 1
 
     # scan applies the function repeatedly, passing new_rnn_state forward as carry and preserving
     # output at each step in an array. the number of times is decided by the size of axis 0.
     # Basically, the caller can call with an input like [step0 input, step1 input, step2 input] and it will run for all three.
     # If just playing normally, it's just called with [step input]
-    @functools.partial(
-        nn.scan,
-        variable_broadcast="params",
-        in_axes=0,
-        out_axes=0,
-        split_rngs={"params": False},
-    )
-    @nn.compact
     def __call__(self, carry, x):
+        return nn.scan(
+            type(self)._step,
+            variable_broadcast="params",
+            in_axes=0,
+            out_axes=0,
+            split_rngs={"params": False},
+            unroll=self.unroll,
+        )(self, carry, x)
+
+    @nn.compact
+    def _step(self, carry, x):
         """Applies the module."""
 
         rnn_state = carry # previous state
