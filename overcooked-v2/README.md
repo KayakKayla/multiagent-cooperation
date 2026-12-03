@@ -173,37 +173,19 @@ To start the baseline yourself:
 .\overcooked-v2\run.ps1 train
 ```
 
-An opt-in CUDA graph configuration preserves the baseline environment, model,
-PPO settings, and checkpoint interval while enabling GPU command buffers:
+Optional speedups: `-CudaGraphs` enables CUDA graphs; `-GruUnroll` unrolls the
+GRU by 16. Use either or both, and add `-DryRun` to inspect without training:
 
 ```powershell
-.\overcooked-v2\run.ps1 train -CudaGraphs -DryRun
 .\overcooked-v2\run.ps1 train -CudaGraphs
-```
-
-Linux equivalent: `bash overcooked-v2/run.sh train --config configs/coord_ring_cuda_graphs.yaml`.
-The ordinary training command keeps its existing runtime settings. See the
-[performance experiment guide](benchmarks/README.md) for measurements and
-correctness/learning comparisons. A fusion-only configuration is also available
-at `configs/coord_ring_fusion.yaml`.
-
-GRU scan unrolling is also opt-in. `-GruUnroll` uses a factor of 16 and can be
-combined with CUDA graphs:
-
-```powershell
-.\overcooked-v2\run.ps1 train -GruUnroll -DryRun
+.\overcooked-v2\run.ps1 train -GruUnroll
 .\overcooked-v2\run.ps1 train -CudaGraphs -GruUnroll
 ```
 
 Linux equivalent: `bash overcooked-v2/run.sh train --config configs/coord_ring_cuda_graphs.yaml --gru-unroll`.
-Omit the graph configuration to use unrolling alone. The default unroll factor
-remains 1. The selected factor is saved as `GRU_UNROLL` in `config.json` and
-automatically reused by `train.py --resume <run-folder>`. Resume checks reject a
-different factor. It preserves the network and PPO equations, but can change
-floating-point results and learned trajectories; the short learning comparison
-does not establish equal final effectiveness. Existing full-state checkpoints
-retain their algorithm-source check and need their original code revision to
-resume after algorithm edits; their policy weights remain usable for evaluation.
+Defaults are unchanged. The unroll factor is saved and reused on resume.
+These options can change numerical results and learned weights; see the
+[performance guide](benchmarks/README.md) for experiment details.
 
 Keep the terminal open. Compilation happens before update messages appear. The command
 prints its results directory and saves configuration, version/source metadata, and

@@ -7,9 +7,7 @@ asserted source anchors, and the generated source and helper snapshots are saved
 with its results. Source changes are experimental until correctness and learning
 results support adoption.
 
-GRU unrolling is also available directly in the production launcher as
-`train.py --gru-unroll` (factor 16), or `run.ps1 train -GruUnroll`. It can be
-combined with `-CudaGraphs`; the setting is recorded in the run configuration.
+For production speedup options, see the [training guide](../README.md).
 
 Use the project's Linux GPU Python from `overcooked-v2/`:
 
