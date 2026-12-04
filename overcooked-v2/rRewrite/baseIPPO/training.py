@@ -34,9 +34,16 @@ class Transition(NamedTuple):
     info: jnp.ndarray
 
 
-def make_trainer(config):
+def make_trainer(config, *, custom_env=None):
     metal_compat = config.get("RUNTIME", {}).get("METAL_COMPATIBILITY", False)
-    env = jaxmarl.make(config["ENV_NAME"], **config["ENV_KWARGS"])
+    if custom_env is None:
+        env = jaxmarl.make(config["ENV_NAME"], **config["ENV_KWARGS"])
+        env = OvercookedV2LogWrapper(env, replace_info=False)
+        reset_envs = jax.vmap(env.reset)
+        step_envs = jax.vmap(env.step)
+    else:
+        env = custom_env
+        reset_envs, step_envs = env.reset, env.step
 
     # derived config values
     config["NUM_ACTORS"] = env.num_agents * config["NUM_ENVS"]
@@ -48,8 +55,6 @@ def make_trainer(config):
     config["MINIBATCH_SIZE"] = (
         config["NUM_ACTORS"] * config["NUM_STEPS"] // config["NUM_MINIBATCHES"]
     )
-
-    env = OvercookedV2LogWrapper(env, replace_info=False)
 
     # linear warmup then cosine decay of learning rate
     def create_learning_rate_fn():
@@ -134,7 +139,7 @@ def make_trainer(config):
         reset_rng = jax.random.split(_rng, config["NUM_ENVS"])
 
         # observations and env state for all environments
-        obsv, env_state = jax.vmap(env.reset, in_axes=(0,))(reset_rng)
+        obsv, env_state = reset_envs(reset_rng)
         init_hstate = ScannedRNN.initialize_carry( # actual initial memory
             config["NUM_ACTORS"], config["GRU_HIDDEN_DIM"]
         )
@@ -203,9 +208,7 @@ def make_trainer(config):
             rng_step = jax.random.split(_rng, config["NUM_ENVS"]) # random key per env
 
             # step each env, collect next observations & state, reward from the actions, etc.
-            obsv, env_state, reward, done, info = jax.vmap(
-                env.step, in_axes=(0, 0, 0)
-            )(rng_step, env_state, env_act)
+            obsv, env_state, reward, done, info = step_envs(rng_step, env_state, env_act)
             original_reward = jnp.array([reward[a] for a in env.agents])
 
             # this is the number of kitchen steps completed *prior* to this current update
