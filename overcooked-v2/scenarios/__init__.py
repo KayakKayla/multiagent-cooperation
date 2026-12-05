@@ -2,6 +2,9 @@
 
 
 def make_env(layout, env_name="overcooked_v2", **kwargs):
+    if env_name == "overcooked_v2" and layout == "variable_room":
+        from rRewrite.environments.variable_rooms import VariableRoom
+        return VariableRoom(**kwargs)
     if env_name == "overcooked_v2" and layout == "oc2_sushi_1_3":
         from .oc2_sushi_1_3.environment import Rules, SushiEnvironment
         if isinstance(kwargs.get("rules"), dict):

@@ -67,7 +67,10 @@ def main():
     if partner_run:
         partner_config = json.loads(policy_config_path(partner_run).read_text())
         check_partner_config(config, partner_config)
-    env = make_env(env_name=config["ENV_NAME"], **config["ENV_KWARGS"])
+    env_kwargs = config["ENV_KWARGS"].copy()
+    if env_kwargs["layout"] == "variable_room":
+        env_kwargs.update(config["ROOM_GENERATOR"])
+    env = make_env(env_name=config["ENV_NAME"], **env_kwargs)
     if partner_run and env.num_agents != 2:
         raise ValueError("Cross-policy evaluation requires exactly two chefs.")
     network, params = initialize_policy(module, config, env)

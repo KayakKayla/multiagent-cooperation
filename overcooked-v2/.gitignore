@@ -4,3 +4,4 @@ __pycache__/
 .venv-metal/
 .cache/
 install.log
+.ipynb_checkpoints/
