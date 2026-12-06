@@ -3,7 +3,6 @@ from jax import numpy as jnp
 from flax import linen as nn
 
 class ScannedRNN(nn.Module):
-    metal_compat: bool = False # for experimental metal compatibility for mac
     unroll: int = 1
 
     # scan applies the function repeatedly, passing new_rnn_state forward as carry and preserving
@@ -30,16 +29,7 @@ class ScannedRNN(nn.Module):
         # basically most of the code below is just handling potential memory resets (which are per-chef)
         new_carry = self.initialize_carry(ins.shape[0], ins.shape[1])
 
-        if self.metal_compat:
-            # Autodiff also saves scan outputs: keep its reset mask numeric.
-            reset = resets[:, jnp.newaxis].astype(rnn_state.dtype)
-            rnn_state = (1 - reset) * rnn_state + reset * new_carry
-        else:
-            rnn_state = jnp.where(
-                resets[:, jnp.newaxis],
-                new_carry,
-                rnn_state,
-            )
+        rnn_state = jnp.where(resets[:, jnp.newaxis], new_carry, rnn_state)
 
         # actually does the GRU step. new_rnn_state and y are the same thing, just one is passed forward
         # and one is used to record output at this step

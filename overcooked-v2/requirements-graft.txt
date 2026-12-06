@@ -1,0 +1,9 @@
+# Apple Silicon PPO dependencies for the standard .venv.
+jax-graft==0.0.5
+jax==0.11.2
+jaxlib==0.11.2
+flax==0.12.12
+optax==0.2.9
+distrax==0.1.9
+modal==1.6.3
+-e ./JaxMARL[algs]

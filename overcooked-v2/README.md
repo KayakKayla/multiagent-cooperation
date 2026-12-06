@@ -2,8 +2,8 @@
 
 ## Setup
 
-Use Python 3.12 and Git on Linux or macOS. The macOS setup uses CPU; the pinned CUDA
-environment is for Linux machines with a compatible NVIDIA GPU.
+Use Python 3.12 and Git on Linux or macOS. The default setup uses CPU. Choose
+Graft for Apple Silicon or the pinned CUDA environment for a Linux NVIDIA GPU.
 From the repository root:
 
 ```bash
@@ -77,62 +77,32 @@ and produced an eight-step evaluation replay with zero deliveries.
 Full-state checkpoint resumes still require identical algorithm source; older
 checkpoints need their original code revision to resume.
 
-### Experimental Mac GPU check
+### Train on Apple Silicon with jax-graft (experimental)
 
-The M5 Pro check uses **jax-metal 0.1.1 with JAX/jaxlib 0.4.38** in a separate
-environment. Apple's plugin is [experimental](https://developer.apple.com/metal/jax/).
-It loses boolean outputs stored by compiled loops on this tested setup, lacks QR
-initialization, and cannot run our logging callback. `--experimental-metal` opts
-in to workarounds: store trajectory flags as integers inside the loop, use a
-numeric recurrent reset mask so its saved gradients avoid boolean loop buffers,
-initialize on CPU before transferring to GPU, and log returned metrics from
-Python. PPO loss/update math and the default CPU/CUDA path stay unchanged.
-
-From `overcooked-v2/`, using Python 3.12:
+On Apple Silicon with macOS 26+ and Python 3.12, use the standard `.venv` and
+training launcher. If switching from another pinned dependency set, start with
+a fresh `.venv`.
 
 ```bash
-python3.12 -m venv .venv-metal
-.venv-metal/bin/python -m pip install -r requirements-metal.txt
-ENABLE_PJRT_COMPATIBILITY=1 JAX_PLATFORMS=METAL,cpu XLA_PYTHON_CLIENT_PREALLOCATE=false \
-  .venv-metal/bin/python train.py --config configs/oc2_sushi_check.yaml --experimental-metal
+bash overcooked-v2/setup.sh --graft
+bash overcooked-v2/run.sh train --dry-run
 ```
 
-Keep CPU available for initialization. The opt-in is saved in `config.json` and
-reused by `--resume`. Use the existing CPU environment for `evaluate.py`; GPU
-evaluation has not been adapted. Run the focused GPU correctness checks with:
-
-```bash
-ENABLE_PJRT_COMPATIBILITY=1 JAX_PLATFORMS=METAL,cpu \
-  .venv-metal/bin/python -m unittest tests.test_metal_compatibility -v
-```
-
-These compare two GPU updates against CPU, including episode boundaries inside
-rollouts, and check exact checkpoint/resume recovery. Short M5 Pro benchmarks
-also passed CPU agreement with these warmed update timings:
-
-| Kitchens × rollout steps | CPU/update | Metal/update | GPU speedup |
-| --- | ---: | ---: | ---: |
-| 16 × 64 | 0.832 s | 0.471 s | 1.77× |
-| 64 × 64 | 6.425 s | 1.239 s | 5.19× |
-
-Each result is the median of five interleaved, synchronized samples after three
-untimed calls, repeating a fixed initial state. Both use the same CNN with
-32-wide recurrent/dense layers, one PPO epoch, two minibatches, and 32-step
-episodes. Compilation and checkpoint/file logging are excluded. The original
-two-kitchen, eight-step check favored CPU (7.6 ms versus 43.3 ms), so batch size
-matters. These checks establish neither long-run stability nor full research
-performance; other layouts and GPU evaluation remain unverified.
+The dry run reports `Backend: mtl`. Remove `--dry-run` to train Coordination
+Ring, or pass `--config configs/oc2_sushi_check.yaml` for the tiny sushi check.
+Use `JAX_PLATFORMS=cpu` to run on CPU with the same installed dependencies.
+[Upstream jax-graft](https://github.com/dfm/jax-graft)
 
 Source: [JaxMARL](https://github.com/bold-lab-ai/JaxMARL), tracked as a pinned Git submodule. Its commit is also recorded in `UPSTREAM_REVISION`.
-The pinned upstream simulator is unchanged. Our trainer preserves the PPO update
-math and adds local setup, checkpointing, and optional Metal compatibility.
 
 ## Training options
 
 - **Local NVIDIA GPU:** users with a compatible NVIDIA GPU can train themselves on Linux or Windows through WSL2 using `setup.sh` and the existing launchers. The checks below were verified on an RTX 3070 in WSL2; full-budget training runtime and memory use remain unverified.
-- **Modal cloud GPU:** users can choose Modal instead of a local GPU. Modal integration and setup instructions are pending; the commands below currently cover local training only.
-
-The intended Modal path should reuse the local path's pinned dependencies, baseline settings, and evaluation protocol, and persist saved weights and results.
+- **Modal cloud GPU:** install the Modal CLI and authenticate with `modal setup`.
+  From the repository root, run `modal run overcooked-v2/modal_train.py::benchmark_main --gpu A10 --epochs 4 --optimized`
+  for the short Coordination Ring timing check. Use `--epochs 1` for the Mac comparison
+  or omit `--optimized` for CUDA graphs and GRU unrolling off.
+  The [Modal launcher](modal_train.py) also documents training and evaluation.
 
 ## Coordination Ring baseline
 

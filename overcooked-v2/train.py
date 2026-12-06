@@ -134,16 +134,7 @@ def execute_training(module, config, key, output, resume_path=None, initial_weig
     keep_last = config["CHECKPOINT_KEEP_LAST"]
     source = ALGORITHMS[config["ALGORITHM"]]
 
-    metal_compat = config.get("RUNTIME", {}).get("METAL_COMPATIBILITY", False)
-    if metal_compat:
-        if jax.default_backend().lower() != "metal":
-            raise ValueError("Experimental Metal mode requires JAX_PLATFORMS=METAL,cpu.")
-        # Orthogonal initialization needs QR, which jax-metal cannot lower.
-        cpu, gpu = jax.devices("cpu")[0], jax.devices("METAL")[0]
-        state = jax.jit(init, backend="cpu")(jax.device_put(key, cpu))
-        state = jax.device_put(state, gpu)
-    else:
-        state = jax.jit(init)(key)  # a fresh state is also the restore template
+    state = jax.jit(init)(key)  # a fresh state is also the restore template
     if initial_weights is not None:
         if resume_path is not None:
             raise ValueError("Choose checkpoint resume or initial policy weights, not both.")
@@ -175,9 +166,6 @@ def execute_training(module, config, key, output, resume_path=None, initial_weig
             raise ValueError(f"Model weights became non-finite by update {done + n}.")
         done += n
         host_metrics = jax.device_get(chunk_metrics)
-        if metal_compat:
-            for row in range(n):
-                module.wandb.log(jax.tree.map(lambda x: x[row], host_metrics))
         metrics = ckpt.concat_metrics([metrics, host_metrics])
         saved = ckpt.save_checkpoint(output, state, [metrics], done, config,
                                      source, keep_last)
@@ -240,10 +228,14 @@ def truncate_progress(path: Path, keep_rows: int) -> None:
 def runtime_info() -> dict:
     import jax
 
+    backend = jax.default_backend()
+    packages = ["jax", "jaxlib", "flax", "optax"]
+    if backend == "mtl":
+        packages.append("jax-graft")
     return {
-        "backend": jax.default_backend(),
+        "backend": backend,
         "xla_flags": os.environ.get("XLA_FLAGS", ""),
-        "versions": {name: version(name) for name in ("jax", "jaxlib", "flax", "optax")},
+        "versions": {name: version(name) for name in packages},
     }
 
 
@@ -307,9 +299,12 @@ def run(args, config, run_dir, resume_path) -> None:
         progress_mode = "x"
     else:
         output = run_dir
+        checkpoint_meta = json.loads((resume_path / ckpt.META_FILE).read_text())
+        if checkpoint_meta["algorithm_source_hash"] != algorithm_hash:
+            raise ValueError("The algorithm source changed. Resume with the original code revision.")
         metadata = json.loads((output / "metadata.json").read_text())
         metadata["source_run_id"] = recorded_source_identity(output, recorded=metadata.get("source_run_id"))
-        resumed_from = int(json.loads((resume_path / ckpt.META_FILE).read_text())["update"])
+        resumed_from = int(checkpoint_meta["update"])
         now = runtime_info()
         for name in ("backend", "versions"):
             if now[name] != metadata.get(name):
@@ -386,8 +381,6 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true", help="Inspect without training.")
     parser.add_argument("--gru-unroll", action="store_true",
                         help="Opt in to GRU scan unrolling by 16; works with CUDA graphs.")
-    parser.add_argument("--experimental-metal", action="store_true",
-                        help="Opt in to tested jax-metal workarounds; needs METAL,cpu.")
     args = parser.parse_args()
 
     run_dir = resume_path = None
@@ -409,8 +402,6 @@ def main() -> None:
             path = path / "params.msgpack"
         args.initial_weights_bytes = path.read_bytes()
         config["INITIAL_POLICY_SHA256"] = hashlib.sha256(args.initial_weights_bytes).hexdigest()
-    if args.experimental_metal:
-        config.setdefault("RUNTIME", {})["METAL_COMPATIBILITY"] = True
     apply_runtime_flags(config)  # must happen before jax is imported
     run(args, config, run_dir, resume_path)
 

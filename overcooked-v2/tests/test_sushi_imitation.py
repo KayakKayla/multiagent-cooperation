@@ -131,7 +131,8 @@ class SushiImitationTests(unittest.TestCase):
         self.assertLess(float(loss(state.params, obs, labels, mask)[0]), before_loss)
         key = jax.random.PRNGKey(19)
         history = [{k: float(v) for k, v in metrics.items()} for metrics in (metrics1, metrics2)]
-        config = {'ALGORITHM': 'ippo_rnn', 'IMITATION': {'purpose': 'unit test'}}
+        config = {'ALGORITHM': 'ippo_rnn', 'TRAINING_METHOD': 'behavior_cloning',
+                  'IMITATION': {'purpose': 'unit test'}}
         with TemporaryDirectory() as folder:
             output = Path(folder)
             path = imitation.save_artifacts(output, state, key, history, config)

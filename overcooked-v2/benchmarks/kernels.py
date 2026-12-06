@@ -45,7 +45,6 @@ class FusedScannedRNN(nn.Module):
     Keep parameter names compatible with the original nn.scan GRU. Initialization
     is delegated to that same cell; experiments nevertheless share baseline init.
     """
-    metal_compat: bool = False
     unroll: int = 1
 
     @nn.compact

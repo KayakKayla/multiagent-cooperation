@@ -16,7 +16,6 @@ from scenarios import make_env, wrap_training
 
 
 class ScannedRNN(nn.Module):
-    metal_compat: bool = False
     unroll: int = 1
 
     def __call__(self, carry, x):
@@ -37,16 +36,7 @@ class ScannedRNN(nn.Module):
 
         new_carry = self.initialize_carry(ins.shape[0], ins.shape[1])
 
-        if self.metal_compat:
-            # Autodiff also saves scan outputs: keep its reset mask numeric.
-            reset = resets[:, np.newaxis].astype(rnn_state.dtype)
-            rnn_state = (1 - reset) * rnn_state + reset * new_carry
-        else:
-            rnn_state = jnp.where(
-                resets[:, np.newaxis],
-                new_carry,
-                rnn_state,
-            )
+        rnn_state = jnp.where(resets[:, np.newaxis], new_carry, rnn_state)
         new_rnn_state, y = nn.GRUCell(features=ins.shape[1])(rnn_state, ins)
         return new_rnn_state, y
 
@@ -146,7 +136,6 @@ class ActorCriticRNN(nn.Module):
 
         rnn_in = (embedding, dones)
         hidden, embedding = ScannedRNN(
-            metal_compat=self.config.get("RUNTIME", {}).get("METAL_COMPATIBILITY", False),
             unroll=self.config.get("GRU_UNROLL", 1),
         )(hidden, rnn_in)
 
@@ -230,7 +219,6 @@ def unbatchify(x: jnp.ndarray, agent_list, num_envs, num_actors):
 
 
 def make_trainer(config):
-    metal_compat = config.get("RUNTIME", {}).get("METAL_COMPATIBILITY", False)
     env = make_env(env_name=config["ENV_NAME"], **config["ENV_KWARGS"])
 
     config["NUM_ACTORS"] = env.num_agents * config["NUM_ENVS"]
@@ -361,12 +349,6 @@ def make_trainer(config):
                 hstate,
                 rng,
             )
-            if metal_compat:
-                # jax-metal 0.1.1 loses boolean scan outputs; widen before storage.
-                transition = jax.tree.map(
-                    lambda x: x.astype(jnp.int32) if x.dtype == jnp.bool_ else x,
-                    transition,
-                )
             return runner_state, transition
 
         initial_hstate = runner_state[-2]
@@ -535,9 +517,7 @@ def make_trainer(config):
         metric = jax.tree.map(lambda x: x.mean(), metric)
         metric["update_step"] = update_step
         metric["env_step"] = update_step * config["NUM_STEPS"] * config["NUM_ENVS"]
-        if not metal_compat:
-            # Metal cannot lower host callbacks; train.py logs returned rows instead.
-            jax.debug.callback(callback, metric)
+        jax.debug.callback(callback, metric)
 
         runner_state = (
             train_state,

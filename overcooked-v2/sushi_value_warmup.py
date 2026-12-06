@@ -34,7 +34,6 @@ class FrozenFeatures(nn.Module):
         embeddings = jax.vmap(cnn)(observations)
         embeddings = nn.LayerNorm(name='LayerNorm_0')(embeddings)
         _, features = self.algorithm.ScannedRNN(
-            metal_compat=self.config.get('RUNTIME', {}).get('METAL_COMPATIBILITY', False),
             name='ScannedRNN_0')(hidden, (embeddings, resets))
         return features
 
