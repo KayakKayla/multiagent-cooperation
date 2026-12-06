@@ -35,7 +35,6 @@ class Transition(NamedTuple):
 
 
 def make_trainer(config, *, custom_env=None):
-    metal_compat = config.get("RUNTIME", {}).get("METAL_COMPATIBILITY", False)
     if custom_env is None:
         env = jaxmarl.make(config["ENV_NAME"], **config["ENV_KWARGS"])
         env = OvercookedV2LogWrapper(env, replace_info=False)
@@ -257,12 +256,6 @@ def make_trainer(config, *, custom_env=None):
                 rng,
             )
 
-            if metal_compat:
-                # jax-metal 0.1.1 loses boolean scan outputs; widen before storage.
-                transition = jax.tree.map(
-                    lambda x: x.astype(jnp.int32) if x.dtype == jnp.bool_ else x,
-                    transition,
-                )
             return runner_state, transition
 
         # Step each env NUM_STEPS times
@@ -460,9 +453,7 @@ def make_trainer(config, *, custom_env=None):
         metric = jax.tree.map(lambda x: x.mean(), metric)
         metric["update_step"] = update_step
         metric["env_step"] = update_step * config["NUM_STEPS"] * config["NUM_ENVS"]
-        if not metal_compat:
-            # Metal cannot lower host callbacks; train.py logs returned rows instead.
-            jax.debug.callback(callback, metric)
+        jax.debug.callback(callback, metric)
 
         runner_state = (
             train_state,

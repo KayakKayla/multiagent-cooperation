@@ -12,7 +12,6 @@ import json
 import os
 from pathlib import Path
 
-# Evaluation intentionally avoids the experimental Metal scan/readback path.
 os.environ.setdefault("JAX_PLATFORMS", "cpu")
 import jax
 import jax.numpy as jnp

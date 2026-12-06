@@ -15,8 +15,7 @@ def replace_once(source, old, new):
 def load_variant(options, snapshot=None):
     source = SOURCE.read_text()
     if options.get('host_logging'):
-        source = replace_once(source, 'if not metal_compat:\n            # Metal cannot lower host callbacks;',
-                              'if False:\n            # Host logging experiment;')
+        source = replace_once(source, '        jax.debug.callback(callback, metric)\n', '')
     if options.get('conditional_reset'):
         source = replace_once(source,
             'obsv, env_state, reward, done, info = jax.vmap(\n                env.step, in_axes=(0, 0, 0)\n            )(rng_step, env_state, env_act)',

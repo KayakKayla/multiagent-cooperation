@@ -144,7 +144,6 @@ def main():
     config = load_config(args.config, args.seed)
     config.update(TRAINING_METHOD='behavior_cloning', GRU_HIDDEN_DIM=args.width, FC_DIM_SIZE=args.width)
     config['ENV_KWARGS'] = {'layout': 'oc2_sushi_1_3', 'agent_view_size': None, 'rules': {'max_steps': 600}}
-    config['RUNTIME'] = {'METAL_COMPATIBILITY': True}
     config['IMITATION'] = {'updates': args.updates, 'lr': args.lr, 'batch_episodes': args.batch_episodes,
                            'padded_steps': args.padded_steps, 'dataset_sha256': data['hashes'],
                            'supervision': 'expert real-action traces; injected waits and padding masked',
@@ -163,7 +162,7 @@ def main():
     batch = args.batch_episodes * env.num_agents
     dummy = (jnp.zeros((1, batch, *env.obs_shape), jnp.float32), jnp.ones((1, batch), jnp.int32))
     hidden = jnp.zeros((batch, args.width), jnp.float32)
-    # Keep unsupported QR initialization off Metal.
+    # Use CPU initialization for the same starting weights across training devices.
     params = jax.jit(lambda k: network.init(k, hidden, dummy), backend='cpu')(key)
     if initial_weights is not None:
         restored = serialization.from_bytes(params, initial_weights)

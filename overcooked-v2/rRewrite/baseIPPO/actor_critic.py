@@ -41,7 +41,6 @@ class ActorCriticRNN(nn.Module):
         # is sequence of memory vectors per step/chef
         rnn_in = (embedding, dones)
         hidden, embedding = ScannedRNN(
-            metal_compat=self.config.get("RUNTIME", {}).get("METAL_COMPATIBILITY", False),
             unroll=self.config.get("GRU_UNROLL", 1),
         )(hidden, rnn_in)
 

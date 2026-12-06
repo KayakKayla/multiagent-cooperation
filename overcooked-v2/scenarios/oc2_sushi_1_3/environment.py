@@ -256,8 +256,7 @@ class SushiEnvironment:
         positions = jnp.where(collision, s.positions, target)
         blocked = moving & (positions == s.positions).all(axis=1)
         s = s._replace(positions=positions, directions=jnp.where(moving, direction, s.directions))
-        # Metal loses boolean scatter updates. Keep internal event/work buffers
-        # numeric, then restore boolean event fields at the public API boundary.
+        # Scatter into integer buffers and expose boolean flags in the step info.
         events = jnp.zeros((2, 3), dtype=jnp.int32)
         worked = jnp.zeros(self.rules.capacity, dtype=jnp.int32)
         # Alternate interaction priority; simultaneous movement is resolved first.
